@@ -23,6 +23,6 @@ def criar_tabela():
 ------------------------------------------\n'''
 
 def apagar():
-    cursor.execute("drop table climatempo")
-#apagar()
+    cursor.execute("drop table if exists climatempo")
+apagar()
 criar_tabela()
