@@ -12,6 +12,9 @@ import connection
 #Utilizado para o Banco de Dados
 import sqlite3
 
+#Biblioteca para realizar marcaçoes no grafico
+import matplotlib.pyplot as plt
+
 #Conexão com Banco 
 conn = sqlite3.connect('climatempo.db')
 cursor = conn.cursor()
@@ -23,14 +26,60 @@ pais = ""
 dia = range(15)
 Temp_Max = range(15)
 Temp_Min = range(15)
+
+def menu():
+    escolha = int(input('''------------------------------------------
+|                  Menu                  |
+|----------------------------------------|
+|1 - Cadastrar e Consultar Graficos      |
+|2 - Cadastrar Cidades                   |
+|3 - Consultar Cidades                   |
+|4 - Consultar Graficos                  |
+|5 - Sair	                         |
+|                                        |
+|Escolha                                :|'''))
+    
+    print "|----------------------------------------|\n"
+    if escolha == 1:
+        print '''******************************************
+|Informe 2 Cidades com seu Estado        |
+******************************************'''
+        pegar_Dados_Cidade()
+        print '''******************************************
+|Informe 2 Cidades com seu Estado        |
+******************************************'''
+        pegar_Dados_Cidade()
+        buscar_Cidade()
+        
+    elif escolha == 2:
+        print '''******************************************
+|Informe 2 Cidades com seu Estado        |
+******************************************'''
+        pegar_Dados_Cidade()
+    elif escolha == 3:
+        ver_Cidades()
+    elif escolha == 4:
+        buscar_Cidade()
+    elif escolha == 5:
+        exit()
+    else:
+        print('Escolha invalida, tente novamente')
+        menu()
     
 def pegar_Dados_Cidade():
     
     cidade_Usuario = ""
-    cidade_Usuario = raw_input("Entre Com o Nome da Cidade: ")
+    cidade_Usuario = raw_input('''------------------------------------------
+|Entre Com o Nome da Cidade             :|''')
+
+    estado_Usuario = ""
+    estado_Usuario = raw_input('''|----------------------------------------|
+|Entre Com a Sigla do Estado            :|''')
+
+    print "|----------------------------------------|\n"
     
     #Pesquisar o Id da Cidade
-    response1 = requests.get('''http://apiadvisor.climatempo.com.br/api/v1/locale/city?name='''+cidade_Usuario+'''&state=SP&token=e9b8d9b0218493cf369ff9a26b807d08''')
+    response1 = requests.get('''http://apiadvisor.climatempo.com.br/api/v1/locale/city?name='''+cidade_Usuario+'''&state=''' + estado_Usuario+ '''&token=e9b8d9b0218493cf369ff9a26b807d08''')
     data1 = json.loads(response1.content)
 
     for id_Cidade in data1:
@@ -41,19 +90,15 @@ def pegar_Dados_Cidade():
     data2 = json.loads(response2.content)
 
     id = data2.get("id")
-    print "Id : " , id
 
     cidade = data2.get("name")
-    print "Cidade : " + cidade
 
     estado = data2.get("state")
-    print "Estado : " + estado
 
     pais =  data2.get("country")
-    print "Pais : " + pais
 
     #pegando a estrutura de 1 dia de 1 ate 15
-    #pegar date_br temperature max min
+    #pegando: date_br, temperature(max e min)
 
     i = 0
     
@@ -72,6 +117,75 @@ def pegar_Dados_Cidade():
             ''',(id ,cidade, estado, pais, dia[i], Temp_Max[i], Temp_Min[i]))
         conn.commit();
         i += 1        
-       
-pegar_Dados_Cidade()
-pegar_Dados_Cidade()
+        return menu()
+
+def ver_Cidades():
+    cidades = []
+    for linha in cursor.execute("Select cidade from climaTempo"):
+        if linha not in cidades:
+            cidades.append(linha)
+        cidades.sort()
+
+    for i in range(len(cidades)):
+        print cidades[i].encode("utf-8")
+
+def buscar_Cidade():
+
+    print '''******************************************
+|Informe as Cidades para Serem Comparadas|
+******************************************'''
+    cidade1 = ""
+    cidade1 = raw_input('''------------------------------------------
+|Entre Com a Primeira Cidade:            |''')
+
+    cidade2 = ""
+    cidade2 = raw_input('''------------------------------------------
+|Entre Com a Segunda Cidade :            |''')
+
+    print "|----------------------------------------|\n"
+    
+    data1 = []
+    temp_Max1 = []
+    temp_Min1 = []
+
+    data2 = []
+    temp_Max2 = []
+    temp_Min2 = []
+    
+    for linha in cursor.execute("Select * from climaTempo where cidade = '%s'" %cidade1):
+    
+        data1.append(linha[4])
+        temp_Max1.append(linha[5])
+        temp_Min1.append(linha[6])
+    print temp_Min1
+    for linha in cursor.execute("Select * from climaTempo where cidade = '%s'" %cidade2):
+        
+        data2.append(linha[4])
+        temp_Max2.append(linha[5])
+        temp_Min2.append(linha[6])
+        
+    #Mudando Cor BackGroud
+    fig = plt.figure()
+    rect = fig.patch
+    rect.set_facecolor('w')
+
+    #Criando Grafico da Primeira Cidade 
+    ax1 = fig.add_subplot(2,1,1, facecolor = 'grey')
+    ax1.plot(data1, temp_Max1, 'ro', linewidth = 1.5, linestyle = '-.', label = 'Temperatura Maxima')
+    ax1.plot(data1, temp_Min1, 'bo', linewidth = 1.5, linestyle = '--', label = 'Temperatura Minima')
+    ax1.legend(bbox_to_anchor=(0., 1.02, 1., .102), loc=3, ncol=2, mode="expand", borderaxespad=0.)
+    ax1.set_xlabel("Data")
+    ax1.set_ylabel("Temperatura\n" + cidade1)
+
+    #Criando Grafico da Primeira Cidade 
+    ax2 = fig.add_subplot(2,1,2, facecolor = 'grey')
+    ax2.plot(data2, temp_Max2, 'ro', linewidth = 1.5, linestyle = '-.', label = 'Temperatura Maxima')
+    ax2.plot(data2, temp_Min2, 'bo', linewidth = 1.5, linestyle = '--', label = 'Temperatura Minima')
+    ax2.legend(bbox_to_anchor=(0., 1.02, 1., .102), loc=3, ncol=2, mode="expand", borderaxespad=0.)
+    ax2.set_xlabel("Data")
+    ax2.set_ylabel("Temperatura\n"+ cidade2)
+    
+    plt.show()
+    return menu()
+  
+menu()
