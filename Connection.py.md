@@ -18,9 +18,9 @@ def criar_tabela():
             tempMin TEXT NOT NULL
         );
     ''')
-    print '''---------------
-|Tabela Criada|
----------------\n'''
+    print '''------------------------------------------
+|              Tabela Criada             |
+------------------------------------------\n'''
 
 def apagar():
     cursor.execute("drop table climatempo")
