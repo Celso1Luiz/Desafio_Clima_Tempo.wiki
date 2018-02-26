@@ -31,36 +31,24 @@ def menu():
     escolha = int(input('''------------------------------------------
 |                  Menu                  |
 |----------------------------------------|
-|1 - Cadastrar e Consultar Graficos      |
-|2 - Cadastrar Cidades                   |
-|3 - Consultar Cidades                   |
-|4 - Consultar Graficos                  |
-|5 - Sair	                         |
+|1 - Cadastrar Cidades                   |
+|2 - Consultar Cidades                   |
+|3 - Consultar Graficos                  |
+|4 - Sair	                         |
 |                                        |
 |Escolha                                :|'''))
     
     print "|----------------------------------------|\n"
     if escolha == 1:
         print '''******************************************
-|Informe 2 Cidades com seu Estado        |
+|Informe a Cidade e o Estado (1 POR VEZ) |
 ******************************************'''
         pegar_Dados_Cidade()
-        print '''******************************************
-|Informe 2 Cidades com seu Estado        |
-******************************************'''
-        pegar_Dados_Cidade()
-        buscar_Cidade()
-        
     elif escolha == 2:
-        print '''******************************************
-|Informe 2 Cidades com seu Estado        |
-******************************************'''
-        pegar_Dados_Cidade()
-    elif escolha == 3:
         ver_Cidades()
-    elif escolha == 4:
+    elif escolha == 3:
         buscar_Cidade()
-    elif escolha == 5:
+    elif escolha == 4:
         exit()
     else:
         print('Escolha invalida, tente novamente')
@@ -71,10 +59,12 @@ def pegar_Dados_Cidade():
     cidade_Usuario = ""
     cidade_Usuario = raw_input('''------------------------------------------
 |Entre Com o Nome da Cidade             :|''')
+    cidade_Usuario.lower().capitalize()
 
     estado_Usuario = ""
     estado_Usuario = raw_input('''|----------------------------------------|
 |Entre Com a Sigla do Estado            :|''')
+    estado_Usuario.upper()
 
     print "|----------------------------------------|\n"
     
@@ -82,65 +72,89 @@ def pegar_Dados_Cidade():
     response1 = requests.get('''http://apiadvisor.climatempo.com.br/api/v1/locale/city?name='''+cidade_Usuario+'''&state=''' + estado_Usuario+ '''&token=e9b8d9b0218493cf369ff9a26b807d08''')
     data1 = json.loads(response1.content)
 
-    for id_Cidade in data1:
-        id_Cidade = id_Cidade["id"]
+    if not data1:
+        print '''******************************************
+|          Cidade Nao Encontrada         |
+******************************************'''
+        pegar_Dados_Cidade()
+    else:
+        for id_Cidade in data1:
+            id_Cidade = id_Cidade["id"]
 
-    response2 = requests.get('''http://apiadvisor.climatempo.com.br/api/v1/forecast/locale/'''+str(id_Cidade)+'''/days/15?token=e9b8d9b0218493cf369ff9a26b807d08''')
+        response2 = requests.get('''http://apiadvisor.climatempo.com.br/api/v1/forecast/locale/'''+str(id_Cidade)+'''/days/15?token=e9b8d9b0218493cf369ff9a26b807d08''')
 
-    data2 = json.loads(response2.content)
+        data2 = json.loads(response2.content)
+        
+        id = data2.get("id")
 
-    id = data2.get("id")
+        cidade = data2.get("name")
 
-    cidade = data2.get("name")
+        estado = data2.get("state")
 
-    estado = data2.get("state")
+        pais =  data2.get("country")
 
-    pais =  data2.get("country")
-
-    #pegando a estrutura de 1 dia de 1 ate 15
+    #pegando a estrutura de 1 dia de 0 ate 14
     #pegando: date_br, temperature(max e min)
 
-    i = 0
+        i = 0
     
-    for i in range(0,15):
+        for i in range(0,15):
         
-        dia[i] = json.dumps(data2.get("data")[i]["date_br"])
-        Temp_Max[i] = json.dumps(data2.get("data")[i]["temperature"]["max"])
-        Temp_Min[i] = json.dumps(data2.get("data")[i]["temperature"]["min"])
-        i += 1
+            dia[i] = json.dumps(data2.get("data")[i]["date_br"])
+            diaN[i] = dia[i][1:-6]
+            Temp_Max[i] = json.dumps(data2.get("data")[i]["temperature"]["max"])
+            Temp_Min[i] = json.dumps(data2.get("data")[i]["temperature"]["min"])
+            i += 1
 
     #Cadastrando no banco a cidade escolhida com suas 15 previsões
-    for i in range(0,15):
-        cursor.execute('''
+        for i in range(0,15):        
+            cursor.execute('''
             Insert into climatempo (id, cidade, estado, pais, data, tempMax, tempMin)
             values(?,?,?,?,?,?,?)
-            ''',(id ,cidade, estado, pais, dia[i], Temp_Max[i], Temp_Min[i]))
+            ''',(id ,cidade, estado, pais, diaN[i], Temp_Max[i], Temp_Min[i]))
         conn.commit();
-        i += 1        
-        return menu()
+        i += 1
 
+        print '''******************************************
+|      Cidade Cadastrada Com Sucesso     |
+******************************************'''
+        return menu()
+    
 def ver_Cidades():
     cidades = []
-    for linha in cursor.execute("Select cidade from climaTempo"):
+    for linha in cursor.execute("Select cidade from climaTempo"):            
         if linha not in cidades:
             cidades.append(linha)
         cidades.sort()
 
-    for i in range(len(cidades)):
-        print cidades[i].encode("utf-8")
+    if len(cidades) == 0:
+        print '''******************************************
+|        Nenhuma Cidade Cadastrada       |
+******************************************'''
+        menu()    
+    else:
+        print '''******************************************
+|       As Cidades Cadastradas Sao:      |
+******************************************'''
+        for i in range(len(cidades)):
+            print cidades[i]
+        print "******************************************"
+        menu()
 
 def buscar_Cidade():
 
-    print '''******************************************
+     print '''******************************************
 |Informe as Cidades para Serem Comparadas|
 ******************************************'''
     cidade1 = ""
     cidade1 = raw_input('''------------------------------------------
 |Entre Com a Primeira Cidade:            |''')
+    cidade1.lower().capitalize()
 
     cidade2 = ""
     cidade2 = raw_input('''------------------------------------------
 |Entre Com a Segunda Cidade :            |''')
+    cidade2.lower().capitalize()
 
     print "|----------------------------------------|\n"
     
